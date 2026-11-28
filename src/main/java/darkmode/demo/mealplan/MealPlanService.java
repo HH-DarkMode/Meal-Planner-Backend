@@ -143,6 +143,7 @@ public class MealPlanService {
                 .findByProfileIdAndStatusOrderByPlanDate(profileId, MealPlanStatus.ACCEPTED);
         Map<LocalDate, Boolean> allEatenByDate = new LinkedHashMap<>();
         for (MealPlanSelection selection : selections) {
+            if (selection.getPlanDate().isAfter(today)) continue;
             allEatenByDate.merge(selection.getPlanDate(), selection.isEaten(), (allEaten, eaten) -> allEaten && eaten);
         }
 
