@@ -325,6 +325,47 @@ class MealPlanServiceTest {
         return recipe;
     }
 
+    @Test
+    void returnsZeroStreaksWhenUserHasNoProfile() {
+        User user = new User();
+        user.setUsername("user-a");
+        org.mockito.Mockito.when(userRepository.findByUsername("user-a")).thenReturn(java.util.Optional.of(user));
+        org.mockito.Mockito.when(profileRepository.findByUserId(null)).thenReturn(java.util.Optional.empty());
+
+        var result = service.getStreaks(authentication("user-a"));
+
+        assertThat(result.current()).isZero();
+        assertThat(result.longest()).isZero();
+        org.mockito.Mockito.verifyNoInteractions(selectionRepository);
+    }
+
+    @Test
+    void calculatesCurrentAndLongestStreakFromAllAcceptedMeals() {
+        givenUserWithProfile(42L);
+        LocalDate today = LocalDate.now();
+        List<MealPlanSelection> acceptedSelections = List.of(
+                selection(today.minusDays(4), true),
+                selection(today.minusDays(3), true),
+                selection(today.minusDays(2), false),
+                selection(today.minusDays(1), true),
+                selection(today, true));
+        when(selectionRepository.findByProfileIdAndStatusOrderByPlanDate(42L, MealPlanStatus.ACCEPTED))
+                .thenReturn(acceptedSelections);
+
+        var result = service.getStreaks(authentication("user-a"));
+
+        assertThat(result.current()).isEqualTo(2);
+        assertThat(result.longest()).isEqualTo(2);
+    }
+
+    private MealPlanSelection selection(LocalDate date, boolean eaten) {
+        MealPlanSelection selection = new MealPlanSelection();
+        selection.setPlanDate(date);
+        selection.setEaten(eaten);
+        selection.setStatus(MealPlanStatus.ACCEPTED);
+        return selection;
+    }
+
     private UsernamePasswordAuthenticationToken authentication(String username) {
         return new UsernamePasswordAuthenticationToken(username, null);
     }
