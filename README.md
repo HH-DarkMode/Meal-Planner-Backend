@@ -221,6 +221,23 @@ profiilin tallennukseen (`IntegrationTest`). Testit ajetaan komennolla:
 .\mvnw.cmd test
 ```
 
+Kattavuusraportti syntyy komennolla:
+
+```powershell
+.\mvnw.cmd org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.14:report
+```
+
+HTML-raportti löytyy polusta `target/site/jacoco/index.html`. GitHub Actions näyttää
+testiluokat ja kattavuusprosentit ajon yhteenvedossa sekä tallentaa raportin
+artefaktiksi. Backendin kattavuus 29.11.2026:
+
+| Testikokonaisuus | Testejä | Rivikattavuus | Haaraumakattavuus |
+|---|---:|---:|---:|
+| Backend JaCoCo | 98 | 85,96 % | 83,69 % |
+
+Luvut koskevat backendin Java-tuotantokoodia; ne eivät sisällä frontendin
+Vitest- tai Playwright-testejä.
+
 ## Toteutusteknologiat
 
 * **Java** (17 tai uudempi, julkaisussa 25)
