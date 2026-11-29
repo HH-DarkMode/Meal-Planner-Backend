@@ -27,10 +27,17 @@ public final class DietIngredientRules {
             "andouille", "salami", "prosciutto", "skinless", "boneless", "bone-in", "chops", "round", "chuck",
             "sirloin", "loin", "tenderloin", "brisket", "drumstick", "venison", "duck", "goose", "liver", "lard");
 
+<<<<<<< HEAD
     /** Kala ja äyriäiset. Worcestershire-kastikkeessa on anjovista. */
     static final List<String> FISH = List.of("fish", "salmon", "tuna", "shrimp", "prawn", "crab", "lobster",
             "clam", "oyster", "scallop", "mussel", "anchovy", "anchovies", "sardine", "cod", "worcestershire",
             "roe", "caviar", "calamari", "squid", "crawfish");
+=======
+    /** Kala ja äyriäiset. Worcestershire-kastikkeessa on anjovista. "mahi" löytää sekä "mahi mahi" että "mahi-mahi". */
+    static final List<String> FISH = List.of("fish", "salmon", "tuna", "shrimp", "prawn", "crab", "lobster",
+            "clam", "oyster", "scallop", "mussel", "anchovy", "anchovies", "sardine", "cod", "worcestershire",
+            "roe", "caviar", "calamari", "squid", "crawfish", "tilapia", "mahi", "snapper", "trout");
+>>>>>>> feature/vegan-swaps-fix
 
     /** Maitotuotteet. */
     static final List<String> DAIRY = List.of("milk", "butter", "cheese", "cream", "yogurt", "buttermilk",
