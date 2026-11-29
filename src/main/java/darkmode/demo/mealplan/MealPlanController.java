@@ -118,7 +118,9 @@ public class MealPlanController {
     }
 
     @GetMapping("/streaks")
-    public StreakSummaryDto getStreaks(Authentication authentication) {
-        return mealPlanService.getStreaks(authentication);
+    public StreakSummaryDto getStreaks(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today,
+            Authentication authentication) {
+        return mealPlanService.getStreaks(authentication, today);
     }
 }

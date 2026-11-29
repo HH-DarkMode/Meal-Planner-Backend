@@ -188,8 +188,9 @@ sanaan `COMMIT` ilman virheitä.
 ### 4.4 Päivitä taulut dumpin jälkeisiin muutoksiin
 
 **Tämä vaihe on pakollinen.** Dumpista puuttuvat dumpin jälkeen tehdyt taulut ja sarakkeet: käyttäjät
-(`users` ja `profiles.user_id`), ateriavalinnat (`meal_plan_selections`) sekä suosikkireseptit
-(`favorite_recipes`). Ilman niitä backend ei käynnisty. Aja tiedostot tässä järjestyksessä:
+(`users` ja `profiles.user_id`), ateriavalinnat (`meal_plan_selections`), suosikkireseptit
+(`favorite_recipes`) sekä käyttöpäivät (`app_usage_days`). Ilman niitä backend ei käynnisty.
+Aja tiedostot tässä järjestyksessä:
 
 ```powershell
 cd C:\projektit\mealplanner\Meal-Planner-Backend
@@ -197,6 +198,7 @@ $env:PGCLIENTENCODING = "UTF8"
 psql -U mealplanner -d mealplanner -h localhost -f db/profile-schema.sql
 psql -U mealplanner -d mealplanner -h localhost -f db/meal-plan-schema.sql
 psql -U mealplanner -d mealplanner -h localhost -f db/favorite-schema.sql
+psql -U mealplanner -d mealplanner -h localhost -f db/app-usage-schema.sql
 ```
 
 Kaikki tiedostot voi ajaa uudelleen turvallisesti: ne lisäävät vain puuttuvat taulut ja sarakkeet.
@@ -207,8 +209,9 @@ Kaikki tiedostot voi ajaa uudelleen turvallisesti: ne lisäävät vain puuttuvat
 psql -U mealplanner -d mealplanner -h localhost -c "\dt"
 ```
 
-Listassa pitää olla 13 taulua: `favorite_recipes`, `food_names`, `food_specdiets`, `food_units`, `foods`, `ingredient_matches`,
-`meal_plan_selections`, `profile_diets`, `profiles`, `recipe_ingredients`, `recipes`, `specdiets` ja `users`.
+Listassa pitää olla 14 taulua: `app_usage_days`, `favorite_recipes`, `food_names`, `food_specdiets`, `food_units`,
+`foods`, `ingredient_matches`, `meal_plan_selections`, `profile_diets`, `profiles`, `recipe_ingredients`,
+`recipes`, `specdiets` ja `users`.
 
 ---
 
@@ -350,7 +353,7 @@ ennen backendin käynnistämistä. `git pull` päivittää vain tiedostot, ei om
 | `JAVA_HOME is not defined correctly` | JAVA_HOME-valinta jäi pois Javan asennuksessa. Aja asennusohjelma uudelleen, valitse *Set JAVA_HOME variable* ja avaa uusi ikkuna. |
 | `npm.ps1 cannot be loaded because running scripts is disabled` | Aja `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (kohta 2.5) tai käytä komentoja `npm.cmd install` ja `npm.cmd run dev`. |
 | `password authentication failed for user "mealplanner"` | Salasana on väärä `application-local.properties`-tiedostossa tai `psql`-komennossa. |
-| Backend ei käynnisty, ja lokissa lukee `Schema-validation: missing table [meal_plan_selections]`, `missing table [users]` tai `missing table [favorite_recipes]` | Kohta 4.4 on tekemättä tai jäänyt kesken. Jos asennus on tehty ennen suosikkeja, aja `db/favorite-schema.sql`. |
+| Backend ei käynnisty, ja lokissa lukee `Schema-validation: missing table [meal_plan_selections]`, `missing table [users]`, `missing table [favorite_recipes]` tai `missing table [app_usage_days]` | Kohta 4.4 on tekemättä tai jäänyt kesken. Jos asennus on tehty ennen suosikkeja tai käyttöpäiviä, aja `db/favorite-schema.sql` ja `db/app-usage-schema.sql`. |
 | `Schema-validation: missing column` (esim. `[user_id] in table [profiles]` tai `[status] in table [meal_plan_selections]`) | Tietokanta on luotu vanhemmalla dumpilla tai `db/`-tiedostoja on muutettu sen jälkeen. Aja `db/profile-schema.sql`, `db/meal-plan-schema.sql`, `db/favorite-schema.sql` ja `db/recipe-nutrition.sql` kohdan 4.4 tapaan. Kaikki voi ajaa uudelleen turvallisesti. |
 | Kirjautumisen jälkeen profiili on tyhjä | Ennen kirjautumisen lisäämistä luodut profiilit eivät kuulu kenellekään käyttäjälle (`user_id` on tyhjä). Täytä profiili uudelleen. |
 | Meal plan -sivulla lukee aterioiden kohdalla *No suitable recipe found*, ja profiilin *Nutrition target* näyttää nollaa | Profiili on tallennettu kerran keskeneräisenä (ilman sukupuolta tai pituutta), jolloin kaloreiksi tallentui 0, eikä frontend laske arvoja enää uudelleen. Kirjoita kalorit ja makrot käsin *Nutrition target* -kenttiin ja tallenna. |
