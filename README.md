@@ -300,7 +300,7 @@ Sprint 3 on valmis ([release](https://github.com/HH-DarkMode/Meal-Planner-Backen
 
 ## Projektin julkaisulinkit
 
-* **[Frontend](https://ai-meal-planner-darkmode.onrender.com/)**
+* **[Frontend](https://mealplanner-ic9o.onrender.com/)**
   
 * **[Backend](https://api-darkmode-aimealplanner.2.rahtiapp.fi/)**
 
