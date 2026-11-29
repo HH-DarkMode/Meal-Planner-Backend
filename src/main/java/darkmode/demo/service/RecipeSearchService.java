@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reseptien haku ja ateriaehdotukset profiilin tavoitteiden pohjalta.
@@ -49,6 +50,12 @@ public class RecipeSearchService {
     // Aterioiden energiaosuudet ovat MealSlots-taulukossa (paketti mealplan).
 
     private final RecipeRepository recipeRepository;
+
+    /**
+     * Ruokavalioon sopivien reseptien id:t muistissa ruokavalion mukaan (esim. "vegan" -> id:t).
+     * ConcurrentHashMap, koska usea käyttäjä voi hakea yhtä aikaa. Tyhjenee, kun backend käynnistetään uudelleen.
+     */
+    private final Map<String, Set<Integer>> dietIdCache = new ConcurrentHashMap<>();
 
     public RecipeSearchService(RecipeRepository recipeRepository) {
         this.recipeRepository = recipeRepository;
@@ -195,7 +202,8 @@ public class RecipeSearchService {
      * pyydetty (= ei rajoitusta).
      *
      * public: viikkosuunnitelma laskee tämän KERRAN koko viikolle, koska
-     * kysely on hidas (n. 0,7 s / ruokavalio). Muuten se ajettaisiin jokaiselle aterialle erikseen.
+     * kysely on hidas (n. 1,5 s / ruokavalio). Lisäksi tulos pidetään muistissa (dietIdCache),
+     * joten kysely ajetaan vain kerran per ruokavalio backendin käynnistyksen jälkeen.
      */
     public Set<Integer> resolveDietCompatibleIds(Set<String> diets) {
         Set<Integer> result = null;
@@ -204,12 +212,15 @@ public class RecipeSearchService {
             if (code == null) {
                 continue;
             }
-            Set<Integer> idsForCode = new HashSet<>(recipeRepository.findRecipeIdsCompatibleWithDiet(
-                    code, DietIngredientRules.blockedPattern(dietId), DietIngredientRules.allowedPattern()));
+            // Kysely kestää n. 1,5 s, joten tulos pidetään muistissa: reseptit eivät muutu backendin
+            // ajon aikana. computeIfAbsent ajaa kyselyn vain, jos ruokavaliota ei ole vielä muistissa.
+            Set<Integer> idsForDiet = dietIdCache.computeIfAbsent(dietId, d -> Set.copyOf(
+                    recipeRepository.findRecipeIdsCompatibleWithDiet(
+                            code, DietIngredientRules.blockedPattern(d), DietIngredientRules.allowedPattern())));
             if (result == null) {
-                result = idsForCode;
+                result = new HashSet<>(idsForDiet); // kopio, koska retainAll muuttaa joukkoa
             } else {
-                result.retainAll(idsForCode);
+                result.retainAll(idsForDiet);
             }
         }
         return result;

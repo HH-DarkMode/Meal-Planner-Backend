@@ -20,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -118,6 +119,19 @@ class RecipeSearchServiceTest {
         RecipeSummaryDto summary = service.toSummary(recipes(1).get(0), Set.of("high-protein"));
 
         assertThat(summary.dietWarning()).isFalse();
+    }
+
+    /** Ruokavaliokysely ajetaan vain kerran: toisella kerralla tulos tulee muistista. */
+    @Test
+    void resolveDietCompatibleIdsQueriesDatabaseOnlyOncePerDiet() {
+        when(recipeRepository.findRecipeIdsCompatibleWithDiet(any(), any(), any())).thenReturn(List.of(1, 2, 3));
+
+        Set<Integer> first = service.resolveDietCompatibleIds(Set.of("vegetarian"));
+        Set<Integer> second = service.resolveDietCompatibleIds(Set.of("vegetarian"));
+
+        assertThat(first).containsExactlyInAnyOrder(1, 2, 3);
+        assertThat(second).isEqualTo(first);
+        verify(recipeRepository, times(1)).findRecipeIdsCompatibleWithDiet(any(), any(), any());
     }
 
     /** Testin ainesosa: nimi ja tieto, onko se tunnistettu Finelistä (RecipeRepository.IngredientName). */

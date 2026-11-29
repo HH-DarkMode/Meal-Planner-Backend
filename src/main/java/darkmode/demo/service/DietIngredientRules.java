@@ -19,18 +19,18 @@ public final class DietIngredientRules {
     /**
      * Liha ja siipikarja. Mukana myös jäänteet ja leikkausten nimet, joihin datan siivous on lyhentänyt
      * rivejä: "skinless"/"boneless"/"bone-in" (esim. "boneless skinless chicken breast"), "chops"
-     * (pork chops) ja "round" (ground round = naudan jauheliha). "steak" puuttuu tarkoituksella,
-     * koska esim. "cauliflower steak" on kasvisruoka.
+     * (pork chops) ja "round" (ground round = naudan jauheliha). Kasvispihvit ("cauliflower steak",
+     * "mushroom steak") ovat sallittujen listalla.
      */
     static final List<String> MEAT = List.of("chicken", "beef", "pork", "bacon", "ham", "turkey", "sausage",
-            "lamb", "veal", "meat", "meatball", "chorizo", "pepperoni", "kielbasa", "andouille", "salami",
-            "prosciutto", "skinless", "boneless", "bone-in", "chops", "round", "chuck", "sirloin", "loin",
-            "tenderloin", "brisket", "drumstick", "venison", "duck", "goose", "liver", "lard");
+            "lamb", "veal", "meat", "meatball", "meatloaf", "steak", "rib", "chorizo", "pepperoni", "kielbasa",
+            "andouille", "salami", "prosciutto", "skinless", "boneless", "bone-in", "chops", "round", "chuck",
+            "sirloin", "loin", "tenderloin", "brisket", "drumstick", "venison", "duck", "goose", "liver", "lard");
 
     /** Kala ja äyriäiset. Worcestershire-kastikkeessa on anjovista. */
     static final List<String> FISH = List.of("fish", "salmon", "tuna", "shrimp", "prawn", "crab", "lobster",
             "clam", "oyster", "scallop", "mussel", "anchovy", "anchovies", "sardine", "cod", "worcestershire",
-            "roe", "caviar");
+            "roe", "caviar", "calamari", "squid", "crawfish");
 
     /** Maitotuotteet. */
     static final List<String> DAIRY = List.of("milk", "butter", "cheese", "cream", "yogurt", "buttermilk",
@@ -48,15 +48,18 @@ public final class DietIngredientRules {
             "cashew milk", "peanut butter", "almond butter", "cashew butter", "coconut butter", "cocoa butter",
             "apple butter", "butter or margarine", "butter flavored shortening", "coconut cream",
             "cream of coconut", "cream of tartar", "cream-style corn", "egg substitute", "egg replacer",
-            "butter beans", "oyster mushroom");
+            "butter beans", "oyster mushroom", "cauliflower steak", "mushroom steak");
 
-    /** Mausteet, yrtit ja muut aina kasviperäiset ainesosat: näistä ei tule ⚠-varoitusta. */
+    /**
+     * Mausteet, yrtit ja muut aina sopivat ainesosat: näistä ei tule ⚠-varoitusta millekään ruokavaliolle.
+     * Listalla on vain puhtaita ainesosia. Liemet, maustesekoitukset (esim. italian seasoning, curry powder)
+     * ja leivinjauhe puuttuvat tarkoituksella, koska niissä voi olla gluteenia.
+     */
     static final List<String> SAFE_FOR_ALL_DIETS = List.of("pepper", "peppercorn", "salt", "cumin", "nutmeg",
-            "cayenne", "paprika", "chili powder", "red pepper flakes", "cinnamon", "turmeric", "curry powder",
+            "cayenne", "paprika", "chili powder", "red pepper flakes", "cinnamon", "turmeric",
             "oregano", "thyme", "rosemary", "basil", "parsley", "cilantro", "dill", "sage", "bay leaf", "leaf",
-            "leaves", "ginger", "garlic powder", "onion powder", "italian seasoning", "pumpkin pie spice",
-            "allspice", "clove", "coriander", "extract", "cooking spray", "spray", "baking soda",
-            "baking powder", "water", "vegetable broth", "vegetable bouillon", "vegetable stock");
+            "leaves", "ginger", "garlic powder", "onion powder", "pumpkin pie spice",
+            "allspice", "clove", "coriander", "extract", "cooking spray", "spray", "baking soda", "water");
 
     // Valmiiksi käännetyt kuviot Java-tarkistuksia varten (CASE_INSENSITIVE = isot ja pienet kirjaimet samoin).
     private static final Pattern ANY_ANIMAL = pattern(concat(MEAT, FISH, DAIRY, EGG_AND_OTHER));

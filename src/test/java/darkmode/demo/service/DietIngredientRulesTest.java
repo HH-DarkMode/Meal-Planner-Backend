@@ -33,6 +33,17 @@ class DietIngredientRulesTest {
         assertThat(blocks("vegan", "Roasted Cauliflower Steaks")).isFalse();
     }
 
+    /** Katselmoinnissa löytyneet läpi päässeet liha- ja kalaruoat estetään, kasvispihvit sallitaan. */
+    @Test
+    void steakRibMeatloafAndSeafoodAreBlocked() {
+        assertThat(blocks("vegetarian", "Stout Skirt Steak")).isTrue();
+        assertThat(blocks("vegetarian", "Garlic Prime Rib")).isTrue();
+        assertThat(blocks("vegetarian", "Leftover Meatloaf Casserole")).isTrue();
+        assertThat(blocks("vegetarian", "Buffalo Calamari")).isTrue();
+        assertThat(blocks("vegetarian", "Louisiana Crawfish Ya-Ya Pasta")).isTrue();
+        assertThat(blocks("vegetarian", "Grilled Mushroom Steak")).isFalse();
+    }
+
     /** Sallitut sanat ja kokonaiset sanat: ei osumia väärään paikkaan. */
     @Test
     void plantBasedNamesAreNotBlocked() {
@@ -79,6 +90,15 @@ class DietIngredientRulesTest {
         assertThat(DietIngredientRules.isSafeForAllDiets("cayenne pepper")).isTrue();
         assertThat(DietIngredientRules.isSafeForAllDiets("pepper jack cheese")).isFalse();
         assertThat(DietIngredientRules.isSafeForAllDiets("taco seasoning mix")).isFalse();
+    }
+
+    /** Liemet, maustesekoitukset ja leivinjauhe eivät ole turvallisia: niissä voi olla gluteenia. */
+    @Test
+    void ingredientsThatMayContainGlutenAreNotSafe() {
+        assertThat(DietIngredientRules.isSafeForAllDiets("low-sodium vegetable broth")).isFalse();
+        assertThat(DietIngredientRules.isSafeForAllDiets("italian seasoning")).isFalse();
+        assertThat(DietIngredientRules.isSafeForAllDiets("curry powder")).isFalse();
+        assertThat(DietIngredientRules.isSafeForAllDiets("baking powder")).isFalse();
     }
 
     /** Sama tarkistus kuin tietokantahaussa: estetty sana eikä sallittua sanaa. */
