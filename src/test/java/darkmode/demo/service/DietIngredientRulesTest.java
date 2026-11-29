@@ -41,14 +41,11 @@ class DietIngredientRulesTest {
         assertThat(blocks("vegetarian", "Leftover Meatloaf Casserole")).isTrue();
         assertThat(blocks("vegetarian", "Buffalo Calamari")).isTrue();
         assertThat(blocks("vegetarian", "Louisiana Crawfish Ya-Ya Pasta")).isTrue();
-<<<<<<< HEAD
-=======
         assertThat(blocks("vegan", "tilapia fillets")).isTrue();
         assertThat(blocks("vegan", "mahi mahi")).isTrue();
         assertThat(blocks("vegan", "mahi-mahi fillets")).isTrue();
         assertThat(blocks("vegan", "red snapper")).isTrue();
         assertThat(blocks("vegan", "rainbow trout")).isTrue();
->>>>>>> feature/vegan-swaps-fix
         assertThat(blocks("vegetarian", "Grilled Mushroom Steak")).isFalse();
     }
 
