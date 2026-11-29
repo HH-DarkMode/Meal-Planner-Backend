@@ -30,12 +30,12 @@ public class RecipeSearchService {
      * Profiilisivun ruokavaliovalinta -> Fineli specdiet-koodi.
      * "high-protein" ja "low-carb" puuttuvat tästä tarkoituksella: ne eivät ole ainesosakohtaisia
      * luokituksia vaan reseptin makrosuhteita, ja ne tarkistetaan SQL-kyselyssä.
-     * Vegaanille haetaan reseptit kasvissyöjän luokituksella (ei lihaa eikä kalaa). Maitotuotteet ja
-     * kananmuna sallitaan, ja niistä näytetään korvausvinkki (ks. DietIngredientRules.isVeganSwap).
+     * Vegaanille käytetään Finelin vegaaniluokitusta, joten Finelin tunnistamat maitotuotteet ja
+     * kananmuna karsiutuvat. Tunnistamattomista niistä näytetään korvausvinkki (ks. DietIngredientRules.isVeganSwap).
      */
     private static final Map<String, String> DIET_TO_SPECDIET_CODE = Map.of(
             "vegetarian", "LACOVEGE",
-            "vegan", "LACOVEGE",
+            "vegan", "VEGAN",
             "gluten-free", "GLUTFREE",
             "dairy-free", "MILKFREE"
     );
