@@ -5,6 +5,7 @@ import darkmode.demo.dto.RecipeSummaryDto;
 import darkmode.demo.entity.Recipe;
 import darkmode.demo.mealplan.MealSlots.MealSlot;
 import darkmode.demo.repository.RecipeRepository;
+import darkmode.demo.repository.RecipeRepository.IngredientName;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reseptien haku ja ateriaehdotukset profiilin tavoitteiden pohjalta.
@@ -28,6 +30,8 @@ public class RecipeSearchService {
      * Profiilisivun ruokavaliovalinta -> Fineli specdiet-koodi.
      * "high-protein" ja "low-carb" puuttuvat tästä tarkoituksella: ne eivät ole ainesosakohtaisia
      * luokituksia vaan reseptin makrosuhteita, ja ne tarkistetaan SQL-kyselyssä.
+     * Vegaanille käytetään Finelin vegaaniluokitusta, joten Finelin tunnistamat maitotuotteet ja
+     * kananmuna karsiutuvat. Tunnistamattomista niistä näytetään korvausvinkki (ks. DietIngredientRules.isVeganSwap).
      */
     private static final Map<String, String> DIET_TO_SPECDIET_CODE = Map.of(
             "vegetarian", "LACOVEGE",
@@ -46,6 +50,12 @@ public class RecipeSearchService {
     // Aterioiden energiaosuudet ovat MealSlots-taulukossa (paketti mealplan).
 
     private final RecipeRepository recipeRepository;
+
+    /**
+     * Ruokavalioon sopivien reseptien id:t muistissa ruokavalion mukaan (esim. "vegan" -> id:t).
+     * ConcurrentHashMap, koska usea käyttäjä voi hakea yhtä aikaa. Tyhjenee, kun backend käynnistetään uudelleen.
+     */
+    private final Map<String, Set<Integer>> dietIdCache = new ConcurrentHashMap<>();
 
     public RecipeSearchService(RecipeRepository recipeRepository) {
         this.recipeRepository = recipeRepository;
@@ -98,10 +108,8 @@ public class RecipeSearchService {
     /** /api/recipes/search -haku: varsinainen haku tehdään findMatchingRecipes-metodissa. */
     private List<RecipeSummaryDto> findSuggestions(RecipeSearchRequest request, String category, int count,
                                                     Set<Integer> dietCompatibleIds) {
-        // Varoitus näytetään vain, jos ruokavaliosuodatin oli käytössä.
-        boolean dietFilterActive = dietCompatibleIds != null;
         return findMatchingRecipes(request, category, count, dietCompatibleIds, Set.of()).stream()
-                .map(r -> toSummary(r, dietFilterActive))
+                .map(r -> toSummary(r, request.diets()))
                 .toList();
     }
 
@@ -194,7 +202,8 @@ public class RecipeSearchService {
      * pyydetty (= ei rajoitusta).
      *
      * public: viikkosuunnitelma laskee tämän KERRAN koko viikolle, koska
-     * kysely on hidas (n. 0,7 s / ruokavalio). Muuten se ajettaisiin jokaiselle aterialle erikseen.
+     * kysely on hidas (n. 1,5 s / ruokavalio). Lisäksi tulos pidetään muistissa (dietIdCache),
+     * joten kysely ajetaan vain kerran per ruokavalio backendin käynnistyksen jälkeen.
      */
     public Set<Integer> resolveDietCompatibleIds(Set<String> diets) {
         Set<Integer> result = null;
@@ -203,23 +212,30 @@ public class RecipeSearchService {
             if (code == null) {
                 continue;
             }
-            Set<Integer> idsForCode = new HashSet<>(recipeRepository.findRecipeIdsCompatibleWithDiet(code));
+            // Kysely kestää n. 1,5 s, joten tulos pidetään muistissa: reseptit eivät muutu backendin
+            // ajon aikana. computeIfAbsent ajaa kyselyn vain, jos ruokavaliota ei ole vielä muistissa.
+            Set<Integer> idsForDiet = dietIdCache.computeIfAbsent(dietId, d -> Set.copyOf(
+                    recipeRepository.findRecipeIdsCompatibleWithDiet(
+                            code, DietIngredientRules.blockedPattern(d), DietIngredientRules.allowedPattern())));
             if (result == null) {
-                result = idsForCode;
+                result = new HashSet<>(idsForDiet); // kopio, koska retainAll muuttaa joukkoa
             } else {
-                result.retainAll(idsForCode);
+                result.retainAll(idsForDiet);
             }
         }
         return result;
     }
 
     /**
-     * Resepti -> JSON-vastauksen resepti, mukana tuntemattomat ainesosat ja diet-varoitus.
+     * Resepti -> JSON-vastauksen resepti. Mukana epävarmat ainesosat (⚠-varoitus) ja vegaanille
+     * korvattavat ainesosat (🌱-vinkki). diets = käyttäjän ruokavaliot profiilista.
      * Public, jotta viikkonäkymä ja suosikit näyttävät saman varoituksen kuin reseptihaku.
      */
-    public RecipeSummaryDto toSummary(Recipe r, boolean dietFilterActive) {
+    public RecipeSummaryDto toSummary(Recipe r, Set<String> diets) {
         // Yksi lisäkysely per palautettava resepti (enintään size kpl), joten nopeus riittää.
-        List<String> unmatched = recipeRepository.findUnmatchedIngredientNames(r.getRecipeId());
+        List<IngredientName> ingredients = recipeRepository.findIngredientNames(r.getRecipeId());
+        List<String> veganSwaps = diets.contains("vegan") ? veganSwapIngredients(ingredients) : List.of();
+        List<String> uncertain = uncertainIngredients(ingredients, veganSwaps);
         return new RecipeSummaryDto(
                 r.getRecipeId(),
                 r.getName(),
@@ -232,9 +248,31 @@ public class RecipeSearchService {
                 round(r.getFatPerServing()),
                 round(r.getCarbsPerServing()),
                 r.getNutritionSource(),
-                unmatched,
-                dietFilterActive && !unmatched.isEmpty()
+                uncertain,
+                hasIngredientBasedDiet(diets) && !uncertain.isEmpty(),
+                veganSwaps
         );
+    }
+
+    /**
+     * Epävarmat ainesosat: tunnistamattomat, joista ei tiedetä, sopivatko ne ruokavalioon.
+     * Mausteet ym. aina kasviperäiset jätetään pois, samoin vegaanin korvausvinkissä jo mainitut.
+     */
+    private static List<String> uncertainIngredients(List<IngredientName> ingredients, List<String> veganSwaps) {
+        return ingredients.stream()
+                .filter(i -> !i.getRecognized())
+                .map(IngredientName::getIngredient)
+                .filter(name -> !DietIngredientRules.isSafeForAllDiets(name) && !veganSwaps.contains(name))
+                .toList();
+    }
+
+    /** Vegaanille korvattavat ainesosat (maitotuotteet, kananmuna, hunaja, liivate), kukin kerran. */
+    private static List<String> veganSwapIngredients(List<IngredientName> ingredients) {
+        return ingredients.stream()
+                .map(IngredientName::getIngredient)
+                .filter(DietIngredientRules::isVeganSwap)
+                .distinct()
+                .toList();
     }
 
     /** Pyöristää yhteen desimaaliin (esim. 723,84 -> 723,8). */
