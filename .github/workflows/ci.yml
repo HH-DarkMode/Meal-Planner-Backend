@@ -34,7 +34,11 @@ jobs:
         run: ./mvnw -B -DskipTests compile
 
       - name: Run all backend tests
-        run: ./mvnw -B test
+        run: ./mvnw -B org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent test
+
+      - name: Generate JaCoCo report
+        if: always()
+        run: ./mvnw -B org.jacoco:jacoco-maven-plugin:0.8.14:report
 
       - name: Package backend
         run: ./mvnw -B -DskipTests package
@@ -52,6 +56,30 @@ jobs:
               echo "| Surefire tests | ✅ Passed |"
             else
               echo "| Surefire tests | ❌ Failed or unavailable |"
+            fi
+            echo
+            echo "### JaCoCo coverage"
+            echo
+            if [ -f target/site/jacoco/jacoco.csv ]; then
+              echo "| Metric | Coverage |"
+              echo "|---|---:|"
+              awk -F, 'NR > 1 {
+                instructions_missed += $4; instructions_covered += $5;
+                branches_missed += $6; branches_covered += $7;
+                lines_missed += $8; lines_covered += $9;
+              } END {
+                if (lines_missed + lines_covered > 0) {
+                  printf "| Lines | %.2f%% (%d/%d) |\n", 100 * lines_covered / (lines_missed + lines_covered), lines_covered, lines_missed + lines_covered;
+                }
+                if (branches_missed + branches_covered > 0) {
+                  printf "| Branches | %.2f%% (%d/%d) |\n", 100 * branches_covered / (branches_missed + branches_covered), branches_covered, branches_missed + branches_covered;
+                }
+                if (instructions_missed + instructions_covered > 0) {
+                  printf "| Instructions | %.2f%% (%d/%d) |\n", 100 * instructions_covered / (instructions_missed + instructions_covered), instructions_covered, instructions_missed + instructions_covered;
+                }
+              }' target/site/jacoco/jacoco.csv
+            else
+              echo "JaCoCo report is unavailable."
             fi
             echo
             echo "### Executed test classes"
@@ -79,5 +107,6 @@ jobs:
           name: backend-test-reports
           path: |
             target/surefire-reports/
+            target/site/jacoco/
             target/*.jar
           if-no-files-found: warn
