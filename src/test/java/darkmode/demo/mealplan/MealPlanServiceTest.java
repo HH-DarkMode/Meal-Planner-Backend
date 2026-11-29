@@ -14,6 +14,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -314,6 +315,7 @@ class MealPlanServiceTest {
         user.setUsername("user-a");
         Profile profile = new Profile();
         profile.setId(profileId);
+        profile.setMealsPerDay(4);
         when(userRepository.findByUsername("user-a")).thenReturn(Optional.of(user));
         when(profileRepository.findByUserId(null)).thenReturn(Optional.of(profile));
     }
@@ -323,6 +325,69 @@ class MealPlanServiceTest {
         recipe.setRecipeId(id);
         recipe.setName("Recipe " + id);
         return recipe;
+    }
+
+    @Test
+    void returnsZeroStreaksWhenUserHasNoProfile() {
+        User user = new User();
+        user.setUsername("user-a");
+        org.mockito.Mockito.when(userRepository.findByUsername("user-a")).thenReturn(java.util.Optional.of(user));
+        org.mockito.Mockito.when(profileRepository.findByUserId(null)).thenReturn(java.util.Optional.empty());
+
+        var result = service.getStreaks(authentication("user-a"), LocalDate.of(2026, 11, 29));
+
+        assertThat(result.current()).isZero();
+        assertThat(result.longest()).isZero();
+        org.mockito.Mockito.verifyNoInteractions(selectionRepository);
+    }
+
+    @Test
+    void calculatesCurrentAndLongestStreakWhenEveryProfileMealIsEaten() {
+        givenUserWithProfile(42L);
+        LocalDate today = LocalDate.of(2026, 11, 29);
+        List<MealPlanSelection> acceptedSelections = new ArrayList<>();
+        acceptedSelections.addAll(fullDaySelections(today.minusDays(4), null));
+        acceptedSelections.addAll(fullDaySelections(today.minusDays(3), null));
+        acceptedSelections.addAll(fullDaySelections(today.minusDays(2), MealSlots.DINNER));
+        acceptedSelections.addAll(fullDaySelections(today.minusDays(1), null));
+        acceptedSelections.addAll(fullDaySelections(today, null));
+        when(selectionRepository.findByProfileIdAndStatusOrderByPlanDate(42L, MealPlanStatus.ACCEPTED))
+                .thenReturn(acceptedSelections);
+
+        var result = service.getStreaks(authentication("user-a"), today);
+
+        assertThat(result.current()).isEqualTo(2);
+        assertThat(result.longest()).isEqualTo(2);
+    }
+
+    @Test
+    void doesNotCountDayWhenOnlyOneOfFourProfileMealsIsAcceptedAndEaten() {
+        givenUserWithProfile(42L);
+        LocalDate today = LocalDate.of(2026, 11, 29);
+        when(selectionRepository.findByProfileIdAndStatusOrderByPlanDate(42L, MealPlanStatus.ACCEPTED))
+                .thenReturn(List.of(selection(today, MealSlots.BREAKFAST, true)));
+
+        var result = service.getStreaks(authentication("user-a"), today);
+
+        assertThat(result.current()).isZero();
+        assertThat(result.longest()).isZero();
+    }
+
+    private List<MealPlanSelection> fullDaySelections(LocalDate date, String uneatenMealType) {
+        return List.of(
+                selection(date, MealSlots.BREAKFAST, !MealSlots.BREAKFAST.equals(uneatenMealType)),
+                selection(date, MealSlots.LUNCH, !MealSlots.LUNCH.equals(uneatenMealType)),
+                selection(date, MealSlots.DINNER, !MealSlots.DINNER.equals(uneatenMealType)),
+                selection(date, MealSlots.SUPPER, !MealSlots.SUPPER.equals(uneatenMealType)));
+    }
+
+    private MealPlanSelection selection(LocalDate date, String mealType, boolean eaten) {
+        MealPlanSelection selection = new MealPlanSelection();
+        selection.setPlanDate(date);
+        selection.setMealType(mealType);
+        selection.setEaten(eaten);
+        selection.setStatus(MealPlanStatus.ACCEPTED);
+        return selection;
     }
 
     private UsernamePasswordAuthenticationToken authentication(String username) {

@@ -8,6 +8,7 @@ import darkmode.demo.entity.Recipe;
 import darkmode.demo.profile.Profile;
 import darkmode.demo.profile.ProfileRepository;
 import darkmode.demo.repository.RecipeRepository;
+import darkmode.demo.streak.StreakCalculator;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -16,8 +17,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
+import java.util.Set;
+import darkmode.demo.dto.StreakSummaryDto;
+import java.util.stream.Collectors;
 
 /**
  * Ateriasuunnitelman perustoiminnot: reseptin valinta päivälle (PUT /selections),
@@ -126,6 +133,33 @@ public class MealPlanService {
         if (!plannedMeal.isAccepted()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Vain hyväksytyn aterian voi merkitä syödyksi");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public StreakSummaryDto getStreaks(Authentication authentication, LocalDate today) {
+        Profile profile = currentProfile(authentication).orElse(null);
+        if (profile == null) return new StreakSummaryDto(0, 0);
+
+        LocalDate streakDate = today != null ? today : LocalDate.now();
+        Set<String> requiredMealTypes = MealSlots.forMealsPerDay(profile.getMealsPerDay()).stream()
+                .map(MealSlots.MealSlot::mealType)
+                .collect(Collectors.toSet());
+        List<MealPlanSelection> selections = selectionRepository
+                .findByProfileIdAndStatusOrderByPlanDate(profile.getId(), MealPlanStatus.ACCEPTED);
+        Map<LocalDate, Set<String>> eatenMealTypesByDate = new HashMap<>();
+        for (MealPlanSelection selection : selections) {
+            if (selection.getPlanDate().isAfter(streakDate) || !selection.isEaten()) continue;
+            eatenMealTypesByDate.computeIfAbsent(selection.getPlanDate(), ignored -> new HashSet<>())
+                    .add(selection.getMealType());
+        }
+
+        Set<LocalDate> completeDates = new HashSet<>();
+        for (Map.Entry<LocalDate, Set<String>> entry : eatenMealTypesByDate.entrySet()) {
+            if (entry.getValue().containsAll(requiredMealTypes)) {
+                completeDates.add(entry.getKey());
+            }
+        }
+        return StreakCalculator.calculate(completeDates, streakDate);
     }
 
     /**

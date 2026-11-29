@@ -40,4 +40,5 @@ public interface MealPlanSelectionRepository extends JpaRepository<MealPlanSelec
     void deleteByProfileIdAndPlanDateGreaterThanEqualAndMealTypeNotInAndEatenFalse(Long profileId,
             LocalDate from, Collection<String> mealTypes);
 
+    List<MealPlanSelection> findByProfileIdAndStatusOrderByPlanDate(Long profileId, MealPlanStatus status);
 }

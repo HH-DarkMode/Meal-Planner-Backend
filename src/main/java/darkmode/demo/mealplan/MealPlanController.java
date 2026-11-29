@@ -22,6 +22,7 @@ import org.springframework.security.core.Authentication;
 
 import java.time.LocalDate;
 import java.util.List;
+import darkmode.demo.dto.StreakSummaryDto;
 
 /**
  * Ateriasuunnitelman rajapinta: viikkonäkymä, hyväksyntä, Vaihda, Accept all, syöty-merkintä
@@ -116,4 +117,10 @@ public class MealPlanController {
         return weekPlanService.mealTypes(authentication);
     }
 
+    @GetMapping("/streaks")
+    public StreakSummaryDto getStreaks(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today,
+            Authentication authentication) {
+        return mealPlanService.getStreaks(authentication, today);
+    }
 }
