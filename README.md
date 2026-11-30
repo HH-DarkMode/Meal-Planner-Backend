@@ -1,10 +1,10 @@
-# AI Meal Planner – Backend
+# MOST Meal Planner – Backend
 
 [![Backend CI](https://github.com/HH-DarkMode/Meal-Planner-Backend/actions/workflows/ci.yml/badge.svg)](https://github.com/HH-DarkMode/Meal-Planner-Backend/actions/workflows/ci.yml)
 
 ## Projektin kuvaus
 
-**AI Meal Planner** on meal planner -sovelluksen backend. Se tarjoaa REST API:n frontend-sovellukselle ja hoitaa käyttäjän profiilin, reseptihaun, viikon ateriasuunnitelman ja suosikkireseptit.
+**MOST Meal Planner** on aterioiden suunnittelusovellus, ja tämä repo on sen backend. Se tarjoaa REST API:n frontend-sovellukselle ja hoitaa käyttäjän profiilin, reseptihaun, viikon ateriasuunnitelman, suosikkireseptit ja streakit.
 
 Käyttäjä tallentaa profiiliin kalori- ja makrotavoitteensa, ruokavalionsa ja aterioiden määrän päivässä (1–8). Niiden perusteella backend ehdottaa reseptejä viikon aterioille. Käyttäjä hyväksyy ehdotukset ateriasuunnitelmaansa, vaihtaa ne tarvittaessa toisiin tai valitsee aterian paikalle suosikkireseptin.
 
@@ -25,6 +25,7 @@ Reseptit ovat **Zenodon Culinary Recipes Dataset** -aineistosta (noin 50 000 All
 * syöty-merkinnät hyväksytyille aterioille. Syötyä ateriaa ei voi poistaa suunnitelmasta eikä vaihtaa toiseen reseptiin.
 * kalenteri: hyväksytyt ateriat valitulta aikaväliltä
 * suosikkireseptit: lisäys, poisto ja lista (uusin ensin) sekä suosikin valinta aterian paikalle
+* streakit: ateriastreak (peräkkäiset päivät, joina kaikki profiilin ateriat on merkitty syödyiksi) ja käyttöstreak (peräkkäiset päivät, joina sovellusta on käytetty) sekä kummankin ennätys
 
 ### Aterioiden energiaosuudet
 
@@ -58,11 +59,12 @@ Data on koottu etukäteen Python-skripteillä yhdeksi PostgreSQL-dumpiksi. Ajon 
 
 ## Tietokanta (ER-kaavio)
 
-Sovelluksen omat taulut ovat `users`, `profiles`, `profile_diets`, `meal_plan_selections` ja `favorite_recipes`. Reseptit, ainesosat, Finelin elintarvikkeet (`foods`, `food_*`, `specdiets`) ja ainesosien Fineli-vastaavuudet tulevat valmiista dumpista. `recipes`-taulusta on jätetty pois Zenodon ja Finelin raaka-arvot (`src_*`, `calc_*`), joista annoskohtaiset ravintoarvot on laskettu.
+Sovelluksen omat taulut ovat `users`, `app_usage_days`, `profiles`, `profile_diets`, `meal_plan_selections` ja `favorite_recipes`. Reseptit, ainesosat, Finelin elintarvikkeet (`foods`, `food_*`, `specdiets`) ja ainesosien Fineli-vastaavuudet tulevat valmiista dumpista. `recipes`-taulusta on jätetty pois Zenodon ja Finelin raaka-arvot (`src_*`, `calc_*`), joista annoskohtaiset ravintoarvot on laskettu.
 
 ```mermaid
 erDiagram
     users ||--o| profiles : "omistaa"
+    users ||--o{ app_usage_days : "käyttöpäivät"
     profiles ||--o{ profile_diets : "ruokavaliot"
     profiles ||--o{ meal_plan_selections : "suunnitelma"
     recipes ||--o{ meal_plan_selections : "valittu ateriaksi"
@@ -81,6 +83,11 @@ erDiagram
         bigint id PK
         varchar username UK
         varchar password_hash
+    }
+    app_usage_days {
+        bigint id PK
+        bigint user_id FK "UK yhdessä activity_date"
+        date activity_date
     }
     profiles {
         bigint id PK
@@ -189,7 +196,7 @@ erDiagram
     }
 ```
 
-`meal_plan_selections.profile_id` viittaa profiiliin, vaikka kannassa ei ole sille vierasavainta. `favorite_recipes.profile_id`:lle vierasavain (`ON DELETE CASCADE`) syntyy vain, kun taulu luodaan skriptillä [db/favorite-schema.sql](db/favorite-schema.sql). Rahdissa Hibernate luo taulun itse (`ddl-auto=update`), eikä vierasavainta silloin ole. Ruokavaliohaku yhdistää `recipe_ingredients`-taulun `ingredient_matches`-tauluun ainesosan nimellä (`ingredient_name_clean` = `ingredient_name`), ei vierasavaimella.
+`meal_plan_selections.profile_id` viittaa profiiliin, vaikka kannassa ei ole sille vierasavainta. `favorite_recipes.profile_id`:lle vierasavain (`ON DELETE CASCADE`) syntyy vain, kun taulu luodaan skriptillä [db/favorite-schema.sql](db/favorite-schema.sql). Sama koskee `app_usage_days.user_id`:tä ja skriptiä [db/app-usage-schema.sql](db/app-usage-schema.sql). Rahdissa Hibernate luo nämä taulut itse (`ddl-auto=update`), eikä vierasavaimia silloin ole. Ruokavaliohaku yhdistää `recipe_ingredients`-taulun `ingredient_matches`-tauluun ainesosan nimellä (`ingredient_name_clean` = `ingredient_name`), ei vierasavaimella.
 
 ## REST API
 
@@ -213,19 +220,28 @@ Kaikki endpointit, hakuparametrit ja vastausten rakenne löytyvät [Swagger UI:s
 
 ## Testit
 
-Backendin testit kattavat yksikkötestien lisäksi REST-endpointtien HTTP-tason
-käyttäytymisen (`RestApiTest`) ja Spring Boot -integraation autentikoinnista
-profiilin tallennukseen (`IntegrationTest`). Testit ajetaan komennolla:
+Backendissä on kolmenlaisia automatisoituja testejä:
 
-```powershell
-.\mvnw.cmd test
+* **Yksikkötestit** palveluille ja apuluokille, esim. reseptihaku, ruokavaliosäännöt, viikon ateriasuunnitelma, suosikit, streakit ja JWT (`RecipeSearchServiceTest`, `DietIngredientRulesTest`, `WeekPlanServiceTest`, `AppUsageServiceTest`, `JwtServiceTest` ym.). Riippuvuudet korvataan Mockito-mockeilla.
+* **REST API -testit**, jotka kutsuvat controllereita HTTP-tasolla Spring MockMvc:llä ja tarkistavat statuskoodit ja JSON-vastaukset (`RestApiTest`, `MealPlanControllerTest`).
+* **Integraatiotesti** (`IntegrationTest`), joka käynnistää koko Spring Boot -sovelluksen H2-muistitietokannalla ja testaa ketjun rekisteröitymisestä ja kirjautumisesta profiilin tallennukseen sekä sen, että suojatut endpointit hylkäävät pyynnöt ilman kirjautumista.
+
+Testausteknologiat: **JUnit 5**, **Mockito**, **AssertJ**, **Spring MockMvc**, **H2** (testitietokanta) ja **JaCoCo** (kattavuus). Testit eivät tarvitse PostgreSQL-tietokantaa.
+
+Testit ajetaan komennolla:
+
+```bash
+./mvnw test        # macOS / Linux
+.\mvnw.cmd test    # Windows (PowerShell)
 ```
 
 Kattavuusraportti syntyy komennolla:
 
-```powershell
-.\mvnw.cmd org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.14:report
+```bash
+./mvnw org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.14:report
 ```
+
+Windowsissa käytä `./mvnw`:n tilalla `.\mvnw.cmd`.
 
 HTML-raportti löytyy polusta `target/site/jacoco/index.html`. GitHub Actions näyttää
 testiluokat ja kattavuusprosentit ajon yhteenvedossa sekä tallentaa raportin
@@ -241,7 +257,8 @@ Vitest- tai Playwright-testejä.
 ## Toteutusteknologiat
 
 * **Java** (17 tai uudempi, julkaisussa 25)
-* **Spring Boot 4** (Spring Web MVC, Spring Data JPA, Bean Validation)
+* **Spring Boot 4** (Spring Web MVC, Spring Data JPA, Spring Security, Bean Validation)
+* **JJWT** (JWT-tokenien luonti ja tarkistus)
 * **PostgreSQL**
 * **springdoc-openapi** (Swagger UI)
 * **Maven** (Maven-wrapper repon mukana)
@@ -249,12 +266,25 @@ Vitest- tai Playwright-testejä.
 * **CSC Rahti** (julkaisu, automaattinen build GitHub-webhookilla)
 * **GitHub Actions** (CI: build ja testit jokaisessa PR:ssä)
 * **Python** (datan esikäsittely Fineli- ja Zenodo-aineistoista)
+* **Testit:** JUnit 5, Mockito, AssertJ, Spring MockMvc, H2, JaCoCo
 
 ## Asennus omalle koneelle
 
 Ohje backendin, tietokannan ja frontendin asentamiseen: **[docs/asennusohje-windows.md](docs/asennusohje-windows.md)**
 
 Tietokannan dump-tiedosto ei ole repossa sen koon takia, joten pyydä se tiimiltä.
+
+Lyhyesti, kun Java 17+ ja PostgreSQL-tietokanta dumpin datalla ovat valmiina:
+
+1. Kopioi `src/main/resources/application-local.properties.example` nimelle `application-local.properties` ja aseta siihen tietokannan osoite, käyttäjä ja salasana. Tiedosto on `.gitignore`ssa.
+2. Käynnistä backend:
+
+   ```bash
+   ./mvnw spring-boot:run        # macOS / Linux
+   .\mvnw.cmd spring-boot:run    # Windows (PowerShell)
+   ```
+
+3. Backend vastaa osoitteessa <http://localhost:8080/>, ja Swagger UI on osoitteessa <http://localhost:8080/swagger-ui/index.html>.
 
 ## Julkaisu Rahtiin
 
@@ -290,7 +320,7 @@ JWT-avainta ei tallenneta repoon. Avaimen vaihtaminen kirjaa kaikki käyttäjät
 
 ## Projektin tila
 
-Sprint 3 on valmis ([release](https://github.com/HH-DarkMode/Meal-Planner-Backend/releases/tag/Release-Sprint3)). Backend on julkaistu Rahtiin, ja reseptihaku, ruokavaliosuodatus, profiili, viikon ateriasuunnitelma ja kalenteri toimivat. Sprint 3:n jälkeen on lisätty suosikkireseptit.
+Sprint 3 on valmis ([release](https://github.com/HH-DarkMode/Meal-Planner-Backend/releases/tag/Release-Sprint3)). Backend on julkaistu Rahtiin, ja reseptihaku, ruokavaliosuodatus, profiili, viikon ateriasuunnitelma ja kalenteri toimivat. Sprint 3:n jälkeen on lisätty suosikkireseptit ja streakit.
 
 ## Backlog-linkki
 * **https://github.com/orgs/HH-DarkMode/projects/1**
