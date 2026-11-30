@@ -2,7 +2,7 @@
 
 *Laadittu 19.10.2026, päivitetty 22.11.2026.*
 
-Tällä ohjeella AI Meal Plannerin saa käyntiin omalla Windows-koneella: PostgreSQL-tietokanta, backend
+Tällä ohjeella MOST Meal Plannerin saa käyntiin omalla Windows-koneella: PostgreSQL-tietokanta, backend
 (Spring Boot) ja frontend (React + Vite). Ohje on tehty Windows 10:lle ja 11:lle. Linuxin ja macOS:n erot
 on koottu loppuun.
 
@@ -258,7 +258,7 @@ Avaa selaimessa:
 
 | Osoite | Mitä pitäisi näkyä |
 |---|---|
-| <http://localhost:8080/> | `{"status":"ok", "message":"AI Meal Planner backend is running", ...}` |
+| <http://localhost:8080/> | `{"status":"ok", "message":"MOST Meal Planner backend is running", ...}` |
 | <http://localhost:8080/swagger-ui/index.html> | Swagger UI, jossa on kaikki endpointit |
 | <http://localhost:8080/api/recipes/search?calories=2500&size=2> | kaksi reseptiä JSON-muodossa |
 

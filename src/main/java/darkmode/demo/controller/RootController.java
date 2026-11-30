@@ -13,7 +13,7 @@ public class RootController {
     public Map<String, String> root() {
         return Map.of(
                 "status", "ok",
-                "message", "AI Meal Planner backend is running",
+                "message", "MOST Meal Planner backend is running",
                 "docs", "/swagger-ui/index.html"
         );
     }
